@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Photobooth Waiting List</title>
+    <style>
+        body { font-family: 'Arial', sans-serif; background: #f4f4f9; text-align: center; padding: 50px; }
+        .card { background: white; border-radius: 15px; padding: 30px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); display: inline-block; width: 300px; }
+        #timer { font-size: 48px; font-weight: bold; margin: 20px 0; color: #333; }
+        .warning { color: #e74c3c !important; animation: blink 0.5s infinite; }
+        @keyframes blink { 50% { opacity: 0; } }
+        button { padding: 10px 20px; cursor: pointer; background: #2ecc71; border: none; color: white; border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h2 id="userName">Menunggu...</h2>
+        <div id="timer">02:00</div>
+        <button onclick="startSession()">Mulai Sesi Berikutnya</button>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        // KONFIGURASI FIREBASE (Ganti dengan milikmu)
+        const firebaseConfig = {
+            apiKey: "YOUR_API_KEY",
+            databaseURL: "YOUR_DATABASE_URL",
+            projectId: "YOUR_PROJECT_ID",
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        const queueRef = ref(db, 'currentSession');
+
+        let countdown;
+        const timerDisplay = document.getElementById('timer');
+
+        // Listen perubahan di database
+        onValue(queueRef, (snapshot) => {
+            const data = snapshot.val();
+            if (data && data.startTime) {
+                document.getElementById('userName').innerText = data.name;
+                runTimer(data.startTime);
+            }
+        });
+
+        function runTimer(startTime) {
+            clearInterval(countdown);
+            
+            function update() {
+                const now = Date.now();
+                const diff = Math.floor((startTime + 120000 - now) / 1000); // 120 detik
+
+                if (diff <= 0) {
+                    timerDisplay.innerText = "00:00";
+                    timerDisplay.classList.remove('warning');
+                    clearInterval(countdown);
+                    alert("Waktu Habis! Silakan keluar.");
+                    return;
+                }
+
+                let mins = Math.floor(diff / 60);
+                let secs = diff % 60;
+                timerDisplay.innerText = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+
+                // Warning 10 detik terakhir
+                if (diff <= 10) {
+                    timerDisplay.classList.add('warning');
+                } else {
+                    timerDisplay.classList.remove('warning');
+                }
+            }
+            
+            countdown = setInterval(update, 1000);
+            update();
+        }
+
+        // Fungsi simulasi panggil antrean baru
+        window.startSession = () => {
+            const name = prompt("Masukkan nama pelanggan:");
+            if(name) {
+                set(queueRef, {
+                    name: name,
+                    startTime: Date.now()
+                });
+            }
+        };
+    </script>
+</body>
+</html>
